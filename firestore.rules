@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: config/agrovet
+    // Fields: name, contact, email, address, mpesaShortcode
+    //
+    // Collection: products
+    // Fields: name, category, description, price, stock, unit, imageUrl
+    //
+    // Collection: suppliers
+    // Fields: name, contact, email, address
+    //
+    // Collection: orders
+    // Fields: customerId, customerName, items, totalAmount, status, paymentMethod, mpesaTransactionId, createdAt
+    //
+    // Collection: debts
+    // Fields: customerName, amount, description, dueDate, status, createdAt
+    //
+    // Collection: users
+    // Fields: displayName, email, role
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "eodenyire@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isStaff() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'staff']);
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidProduct(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.category in ['foliar', 'fertilizer', 'chemical', 'tool', 'other'] &&
+             data.price is number && data.price >= 0 &&
+             data.stock is number && data.stock >= 0;
+    }
+
+    function isValidOrder(data) {
+      return data.customerName is string && data.customerName.size() > 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.status in ['pending', 'paid', 'shipped', 'delivered', 'cancelled'];
+    }
+
+    // Rules
+    match /config/agrovet {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    match /suppliers/{supplierId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (isAdmin() || isStaff() || request.auth.uid == resource.data.customerId);
+      allow create: if isAuthenticated();
+      allow update: if isStaff();
+    }
+
+    match /debts/{debtId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isAdmin() || isOwner(userId));
+      allow create: if isAuthenticated() && isOwner(userId);
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+    }
+  }
+}

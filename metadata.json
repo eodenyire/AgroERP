@@ -1,0 +1,5 @@
+{
+  "name": "AgroERP - Agrovet Management System",
+  "description": "A comprehensive ERP system for agrovets featuring inventory management, supplier tracking, debt management, and an integrated online store with M-Pesa payments.",
+  "requestFramePermissions": []
+}

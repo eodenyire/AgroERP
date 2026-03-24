@@ -1,0 +1,162 @@
+{
+  "entities": {
+    "agrovetConfig": {
+      "title": "Agrovet Configuration",
+      "description": "Global settings for the agrovet.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the agrovet" },
+        "contact": { "type": "string", "description": "Contact phone number" },
+        "email": { "type": "string", "description": "Contact email" },
+        "address": { "type": "string", "description": "Physical address" },
+        "mpesaShortcode": { "type": "string", "description": "M-Pesa shortcode for payments" }
+      },
+      "required": ["name", "contact"]
+    },
+    "product": {
+      "title": "Product",
+      "description": "A product in the inventory.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Product name" },
+        "category": { "type": "string", "enum": ["foliar", "fertilizer", "chemical", "tool", "other"] },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "stock": { "type": "number" },
+        "unit": { "type": "string", "description": "e.g., kg, L, piece" },
+        "imageUrl": { "type": "string" }
+      },
+      "required": ["name", "category", "price", "stock"]
+    },
+    "supplier": {
+      "title": "Supplier",
+      "description": "A supplier of agricultural inputs.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "contact": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" }
+      },
+      "required": ["name", "contact"]
+    },
+    "order": {
+      "title": "Order",
+      "description": "A customer order.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "price": { "type": "number" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "paid", "shipped", "delivered", "cancelled"] },
+        "paymentMethod": { "type": "string", "enum": ["mpesa", "cash"] },
+        "mpesaTransactionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "items", "totalAmount", "status"]
+    },
+    "debt": {
+      "title": "Debt",
+      "description": "A record of money owed to the agrovet.",
+      "type": "object",
+      "properties": {
+        "customerName": { "type": "string" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["unpaid", "partially_paid", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "amount", "status"]
+    },
+    "user": {
+      "title": "User Profile",
+      "description": "A user of the system.",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "staff", "customer"] },
+        "salary": { "type": "number", "description": "Monthly salary for staff" },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role"]
+    },
+    "expense": {
+      "title": "Expense",
+      "description": "An operational expense.",
+      "type": "object",
+      "properties": {
+        "category": { "type": "string", "enum": ["rent", "utilities", "transport", "salaries", "marketing", "other"] },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "paidBy": { "type": "string", "description": "User ID of the staff who recorded it" }
+      },
+      "required": ["category", "amount", "date"]
+    },
+    "purchaseOrder": {
+      "title": "Purchase Order",
+      "description": "An order placed with a supplier.",
+      "type": "object",
+      "properties": {
+        "supplierId": { "type": "string" },
+        "supplierName": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "costPrice": { "type": "number" }
+            }
+          }
+        },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "sent", "received", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplierName", "items", "totalAmount", "status"]
+    },
+    "service": {
+      "title": "Agro Service",
+      "description": "A service provided by the agrovet (e.g., soil testing, farm visit).",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["soil_test", "farm_visit", "vet_service", "consultation"] },
+        "customerName": { "type": "string" },
+        "customerContact": { "type": "string" },
+        "description": { "type": "string" },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "completed", "cancelled"] },
+        "fee": { "type": "number" }
+      },
+      "required": ["type", "customerName", "scheduledAt", "status"]
+    }
+  },
+  "firestore": {
+    "/config/agrovet": { "schema": "agrovetConfig", "description": "Global agrovet settings" },
+    "/products/{productId}": { "schema": "product", "description": "Inventory products" },
+    "/suppliers/{supplierId}": { "schema": "supplier", "description": "Supplier information" },
+    "/orders/{orderId}": { "schema": "order", "description": "Customer orders" },
+    "/debts/{debtId}": { "schema": "debt", "description": "Debt records" },
+    "/users/{userId}": { "schema": "user", "description": "User profiles" },
+    "/expenses/{expenseId}": { "schema": "expense", "description": "Operational expenses" },
+    "/purchaseOrders/{poId}": { "schema": "purchaseOrder", "description": "Procurement orders" },
+    "/services/{serviceId}": { "schema": "service", "description": "Agro-advisory services" }
+  }
+}
