@@ -220,62 +220,78 @@ export function Storefront({ user, agrovetConfig }: { user: any, agrovetConfig: 
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto p-8">
-              <div className="grid grid-cols-[150px_repeat(auto-fit,minmax(200px,1fr))] gap-px bg-gray-200 rounded-2xl border border-gray-200 overflow-hidden">
+            <div className="flex-1 overflow-auto p-8 bg-gray-100/30">
+              <div 
+                className="grid gap-[2px] bg-gray-200 rounded-2xl border border-gray-200 overflow-hidden isolate"
+                style={{ gridTemplateColumns: `160px repeat(${compareList.length}, minmax(240px, 1fr))` }}
+              >
                 {/* Header Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Product</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky top-0 left-0 z-30 shadow-[1px_1px_0_rgba(0,0,0,0.1)]">
+                  Attributes
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-6 text-center">
-                    <div className="w-24 h-24 mx-auto mb-4 bg-gray-100 rounded-xl overflow-hidden">
+                  <div key={p.id} className="bg-white p-6 text-center sticky top-0 z-20 shadow-[0_1px_0_rgba(0,0,0,0.1)]">
+                    <div className="w-24 h-24 mx-auto mb-4 bg-gray-100 rounded-xl overflow-hidden ring-1 ring-gray-200 shadow-inner">
                       {p.imageUrl ? <img src={p.imageUrl} alt="" className="w-full h-full object-cover" referrerPolicy="no-referrer" /> : <ShoppingCart className="w-8 h-8 m-8 text-gray-300" />}
                     </div>
-                    <h4 className="font-bold text-gray-900 text-sm mb-1">{p.name}</h4>
-                    <button onClick={() => toggleCompare(p)} className="text-[10px] text-red-500 font-bold hover:underline">Remove</button>
+                    <h4 className="font-bold text-gray-900 text-sm mb-1 leading-tight">{p.name}</h4>
+                    <button onClick={() => toggleCompare(p)} className="text-[10px] text-red-500 font-bold hover:underline">Remove from comparison</button>
                   </div>
                 ))}
 
                 {/* Category Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Category</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky left-0 z-10 shadow-[1px_0_0_rgba(0,0,0,0.1)]">
+                  Category
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-4 text-sm text-gray-900 capitalize text-center">{p.category}</div>
+                  <div key={p.id} className="bg-white p-6 text-sm text-gray-900 capitalize text-center flex items-center justify-center font-medium">{p.category}</div>
                 ))}
 
                 {/* Price Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Price</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky left-0 z-10 shadow-[1px_0_0_rgba(0,0,0,0.1)]">
+                  Price
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-4 text-center">
-                    <p className="font-bold text-green-700">KES {p.price.toLocaleString()}</p>
-                    <p className="text-[10px] text-gray-400">per {p.unit}</p>
+                  <div key={p.id} className="bg-white p-6 text-center flex flex-col justify-center">
+                    <p className="font-bold text-green-700 text-lg">KES {p.price.toLocaleString()}</p>
+                    <p className="text-[10px] text-gray-400 font-medium">per {p.unit}</p>
                   </div>
                 ))}
 
                 {/* Stock Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Stock</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky left-0 z-10 shadow-[1px_0_0_rgba(0,0,0,0.1)]">
+                  Stock Status
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-4 text-sm text-center">
-                    <span className={p.stock > 0 ? 'text-green-600 font-medium' : 'text-red-500 font-bold'}>
-                      {p.stock > 0 ? `${p.stock} ${p.unit} available` : 'Out of Stock'}
+                  <div key={p.id} className="bg-white p-6 text-sm text-center flex items-center justify-center">
+                    <span className={`inline-flex items-center px-3 py-1 rounded-full font-bold text-[11px] ${p.stock > 0 ? 'bg-green-50 text-green-700 ring-1 ring-green-100' : 'bg-red-50 text-red-700 ring-1 ring-red-100'}`}>
+                      {p.stock > 0 ? `${p.stock} ${p.unit} in stock` : 'Out of Stock'}
                     </span>
                   </div>
                 ))}
 
                 {/* Description Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Description</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky left-0 z-10 shadow-[1px_0_0_rgba(0,0,0,0.1)]">
+                  Description
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-4 text-xs text-gray-600 leading-relaxed text-center">
+                  <div key={p.id} className="bg-white p-6 text-xs text-gray-600 leading-relaxed text-center flex items-center justify-center italic">
                     {p.description || 'No detailed description provided.'}
                   </div>
                 ))}
 
                 {/* Action Row */}
-                <div className="bg-gray-50 p-4 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center">Action</div>
+                <div className="bg-gray-50 p-6 font-bold text-gray-500 text-xs uppercase tracking-wider flex items-center sticky left-0 z-10 shadow-[1px_0_0_rgba(0,0,0,0.1)]">
+                  Action
+                </div>
                 {compareList.map(p => (
-                  <div key={p.id} className="bg-white p-4 text-center">
+                  <div key={p.id} className="bg-white p-6 text-center flex items-center justify-center shadow-inner bg-gray-50/20">
                     <button
                       onClick={() => addToCart(p)}
                       disabled={p.stock <= 0}
-                      className="w-full py-2 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 disabled:opacity-50 transition-colors"
+                      className="w-full py-3 bg-green-600 text-white rounded-xl text-xs font-bold hover:bg-green-700 disabled:opacity-50 transition-all shadow-md active:scale-95 flex items-center justify-center gap-2"
                     >
+                      <ShoppingCart className="w-4 h-4" />
                       Add to Cart
                     </button>
                   </div>

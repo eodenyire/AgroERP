@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc } from 'firebase/firestore';
-import { Plus, Search, Edit2, Trash2, Package, Filter, MoreVertical, Receipt, AlertTriangle, Settings2 } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Package, Filter, MoreVertical, Receipt, AlertTriangle, Settings2, BarChart3 } from 'lucide-react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { toast } from 'sonner';
 
 export function Inventory() {
@@ -19,7 +20,8 @@ export function Inventory() {
     price: 0,
     stock: 0,
     unit: 'kg',
-    imageUrl: ''
+    imageUrl: '',
+    lowStockThreshold: 10 // default for new products
   });
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export function Inventory() {
       }
       setIsModalOpen(false);
       setEditingProduct(null);
-      setFormData({ name: '', category: 'foliar', description: '', price: 0, stock: 0, unit: 'kg', imageUrl: '' });
+      setFormData({ name: '', category: 'foliar', description: '', price: 0, stock: 0, unit: 'kg', imageUrl: '', lowStockThreshold: 10 });
     } catch (error) {
       toast.error('Operation failed');
     }
@@ -64,7 +66,39 @@ export function Inventory() {
     p.category.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const lowStockProducts = products.filter(p => p.stock <= lowStockThreshold);
+  const lowStockProducts = products.filter(p => {
+    const threshold = p.lowStockThreshold !== undefined ? p.lowStockThreshold : lowStockThreshold;
+    return p.stock <= threshold;
+  });
+
+  const topValuableProducts = [...products]
+    .map(p => ({
+      ...p,
+      totalValue: p.price * p.stock
+    }))
+    .sort((a, b) => b.totalValue - a.totalValue)
+    .slice(0, 5);
+
+  const chartData = topValuableProducts.map(p => ({
+    name: p.name,
+    value: p.totalValue,
+    stock: p.stock,
+    price: p.price
+  }));
+
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-white p-3 border border-gray-200 shadow-lg rounded-lg text-xs">
+          <p className="font-bold text-gray-900 mb-1">{label}</p>
+          <p className="text-gray-600">Stock: {payload[0].payload.stock}</p>
+          <p className="text-gray-600">Price: KES {payload[0].payload.price.toLocaleString()}</p>
+          <p className="text-green-600 font-bold mt-1">Total Value: KES {payload[0].value.toLocaleString()}</p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="space-y-6">
@@ -99,11 +133,11 @@ export function Inventory() {
           </div>
           <div className="flex-1">
             <h3 className="text-sm font-bold text-red-800">Low Stock Alerts</h3>
-            <p className="text-xs text-red-600 mb-2">The following items are below your threshold of {lowStockThreshold} units:</p>
+            <p className="text-xs text-red-600 mb-2">The following items are below their minimum required stock levels:</p>
             <div className="flex flex-wrap gap-2">
               {lowStockProducts.map(p => (
                 <span key={p.id} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white border border-red-200 text-red-800">
-                  {p.name}: {p.stock} {p.unit}
+                  {p.name}: {p.stock} {p.unit} (Limit: {p.lowStockThreshold ?? lowStockThreshold})
                 </span>
               ))}
             </div>
@@ -147,6 +181,50 @@ export function Inventory() {
               <Receipt className="w-6 h-6" />
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Analytics Chart */}
+      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+        <div className="flex items-center gap-2 mb-6">
+          <BarChart3 className="w-5 h-5 text-gray-400" />
+          <h2 className="text-lg font-bold text-gray-900">Top 5 Most Valuable Products</h2>
+        </div>
+        <div className="h-[300px] w-full">
+          {products.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 10, right: 30, left: 40, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f3f4f6" />
+                <XAxis 
+                  dataKey="name" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#6b7280', fontSize: 12 }}
+                  dy={10}
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{ fill: '#6b7280', fontSize: 12 }}
+                  tickFormatter={(value) => `KES ${value.toLocaleString()}`}
+                />
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: '#f9fafb' }} />
+                <Bar 
+                  dataKey="value" 
+                  radius={[4, 4, 0, 0]} 
+                  barSize={40}
+                >
+                  {chartData.map((_entry, index) => (
+                    <Cell key={`cell-${index}`} fill={['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6'][index % 5]} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="h-full flex items-center justify-center text-gray-400 lowercase">
+              No inventory data available for analysis
+            </div>
+          )}
         </div>
       </div>
 
@@ -202,9 +280,13 @@ export function Inventory() {
                     KES {product.price.toLocaleString()}
                   </td>
                   <td className="px-6 py-4">
-                    <div className={`text-sm font-medium ${product.stock <= lowStockThreshold ? 'text-red-600' : 'text-gray-900'}`}>
+                    <div className={`text-sm font-medium ${product.stock <= (product.lowStockThreshold ?? lowStockThreshold) ? 'text-red-600' : 'text-gray-900'}`}>
                       {product.stock} {product.unit}
+                      {product.stock <= (product.lowStockThreshold ?? lowStockThreshold) && (
+                        <span className="ml-2 inline-block animate-pulse"><AlertTriangle className="w-3 h-3 text-red-600 inline" /></span>
+                      )}
                     </div>
+                    <div className="text-[10px] text-gray-400">Min: {product.lowStockThreshold ?? lowStockThreshold} {product.unit}</div>
                   </td>
                   <td className="px-6 py-4 text-right text-sm font-medium">
                     <div className="flex justify-end gap-2">
@@ -331,6 +413,16 @@ export function Inventory() {
                     value={formData.imageUrl}
                     onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
                   />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Low Stock Threshold</label>
+                  <input
+                    type="number"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg outline-none focus:ring-2 focus:ring-green-500"
+                    value={formData.lowStockThreshold}
+                    onChange={(e) => setFormData({ ...formData, lowStockThreshold: Number(e.target.value) })}
+                  />
+                  <p className="mt-1 text-[10px] text-gray-500 italic">Alerts will trigger when stock drops to or below this level.</p>
                 </div>
                 <div className="col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>

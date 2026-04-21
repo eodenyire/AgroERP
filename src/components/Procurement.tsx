@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, onSnapshot, addDoc, doc, updateDoc, increment, query, orderBy } from 'firebase/firestore';
-import { Plus, Truck, Package, CheckCircle2, X, Clock, FileText, Search } from 'lucide-react';
+import { Plus, Truck, Package, CheckCircle2, X, Clock, FileText, Search, Filter } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function Procurement() {
@@ -9,6 +9,7 @@ export function Procurement() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all');
   const [formData, setFormData] = useState({
     supplierId: '',
     items: [] as any[],
@@ -94,6 +95,24 @@ export function Procurement() {
     }
   };
 
+  const updatePOStatus = async (id: string, status: string) => {
+    try {
+      await updateDoc(doc(db, 'purchaseOrders', id), { status });
+      toast.success(`Order marked as ${status}`);
+    } catch (error) {
+      toast.error('Failed to update status');
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'received': return 'bg-green-100 text-green-700 border-green-200';
+      case 'sent': return 'bg-blue-100 text-blue-700 border-blue-200';
+      case 'cancelled': return 'bg-red-100 text-red-700 border-red-200';
+      default: return 'bg-gray-100 text-gray-700 border-gray-200';
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex justify-between items-center">
@@ -110,9 +129,31 @@ export function Procurement() {
         </button>
       </div>
 
+      {/* Filter Section */}
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 flex items-center gap-4">
+        <Filter className="w-4 h-4 text-gray-400" />
+        <div className="flex gap-2">
+          {['all', 'draft', 'sent', 'received', 'cancelled'].map(status => (
+            <button
+              key={status}
+              onClick={() => setStatusFilter(status)}
+              className={`px-3 py-1 rounded-full text-xs font-bold capitalize transition-all ${
+                statusFilter === status 
+                  ? 'bg-blue-600 text-white shadow-md' 
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-6">
-        {purchaseOrders.map(po => (
-          <div key={po.id} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        {purchaseOrders
+          .filter(po => statusFilter === 'all' || po.status === statusFilter)
+          .map(po => (
+            <div key={po.id} className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className={`p-3 rounded-xl ${po.status === 'received' ? 'bg-green-50 text-green-600' : 'bg-blue-50 text-blue-600'}`}>
                 <Truck className="w-6 h-6" />
@@ -120,37 +161,78 @@ export function Procurement() {
               <div>
                 <div className="flex items-center gap-2 mb-1">
                   <h3 className="font-bold text-gray-900">{po.supplierName}</h3>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                    po.status === 'received' ? 'bg-green-100 text-green-700' : 
-                    po.status === 'sent' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
-                  }`}>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-widest border ${getStatusColor(po.status)}`}>
                     {po.status}
                   </span>
                 </div>
                 <p className="text-xs text-gray-500 mb-2">PO ID: {po.id.slice(0, 8)} • {new Date(po.createdAt).toLocaleDateString()}</p>
                 <div className="flex flex-wrap gap-2">
                   {po.items.map((item: any, idx: number) => (
-                    <span key={idx} className="text-[10px] bg-gray-50 text-gray-600 px-2 py-1 rounded-md border border-gray-100">
+                    <span key={idx} className="text-[10px] bg-gray-50 text-gray-600 px-2 py-1 rounded-md border border-gray-100 font-medium">
                       {item.name} (x{item.quantity})
                     </span>
                   ))}
                 </div>
               </div>
             </div>
-            <div className="flex items-center justify-between md:justify-end gap-8 border-t md:border-t-0 pt-4 md:pt-0">
-              <div className="text-right">
-                <p className="text-xs text-gray-500 font-medium">Total Amount</p>
+            <div className="flex items-center justify-between md:justify-end gap-4 border-t md:border-t-0 pt-4 md:pt-0">
+              <div className="text-right mr-4">
+                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Total Value</p>
                 <p className="text-lg font-bold text-gray-900">KES {po.totalAmount.toLocaleString()}</p>
               </div>
-              {po.status !== 'received' && (
-                <button
-                  onClick={() => handleReceiveStock(po)}
-                  className="inline-flex items-center px-4 py-2 bg-green-50 text-green-600 rounded-lg hover:bg-green-600 hover:text-white transition-all text-sm font-bold"
-                >
-                  <Package className="w-4 h-4 mr-2" />
-                  Receive Stock
-                </button>
-              )}
+              
+              <div className="flex gap-2">
+                {po.status === 'draft' && (
+                  <>
+                    <button
+                      onClick={() => updatePOStatus(po.id, 'sent')}
+                      className="inline-flex items-center px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-600 hover:text-white transition-all text-[11px] font-bold border border-blue-100"
+                    >
+                      Mark as Sent
+                    </button>
+                    <button
+                      onClick={() => updatePOStatus(po.id, 'cancelled')}
+                      className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                      title="Cancel PO"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+
+                {po.status === 'sent' && (
+                  <>
+                    <button
+                      onClick={() => handleReceiveStock(po)}
+                      className="inline-flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-all text-sm font-bold shadow-sm"
+                    >
+                      <Package className="w-4 h-4 mr-2" />
+                      Receive Stock
+                    </button>
+                    <button
+                      onClick={() => updatePOStatus(po.id, 'cancelled')}
+                      className="p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                      title="Cancel PO"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </>
+                )}
+
+                {po.status === 'received' && (
+                  <div className="flex items-center text-green-600 gap-1 text-sm font-bold bg-green-50 px-3 py-1.5 rounded-lg border border-green-100">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Fulfilled
+                  </div>
+                )}
+
+                {po.status === 'cancelled' && (
+                  <div className="flex items-center text-red-400 gap-1 text-sm font-bold bg-red-50 px-3 py-1.5 rounded-lg border border-red-100">
+                    <X className="w-4 h-4" />
+                    Cancelled
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         ))}

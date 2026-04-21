@@ -1,13 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { db } from '../firebase';
 import { collection, onSnapshot, addDoc, query, orderBy, where, Timestamp } from 'firebase/firestore';
-import { Plus, Receipt, TrendingUp, TrendingDown, DollarSign, Calendar, Filter, PieChart } from 'lucide-react';
+import { Plus, Receipt, TrendingUp, TrendingDown, DollarSign, Calendar, Filter, PieChart, BarChart } from 'lucide-react';
 import { toast } from 'sonner';
 
 export function Accounting() {
   const [expenses, setExpenses] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  
+  // Date range for reports (default to last 30 days)
+  const defaultStartDate = new Date();
+  defaultStartDate.setDate(defaultStartDate.getDate() - 30);
+  const [startDate, setStartDate] = useState(defaultStartDate.toISOString().split('T')[0]);
+  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0]);
+
   const [formData, setFormData] = useState({
     category: 'rent',
     amount: 0,
@@ -99,6 +106,66 @@ export function Accounting() {
           <p className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
             KES {netProfit.toLocaleString()}
           </p>
+        </div>
+      </div>
+
+      {/* Sales Reports Section */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-gray-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <BarChart className="w-5 h-5 text-blue-600" />
+            <h2 className="text-lg font-bold text-gray-900">Sales Reports</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-gray-500">From:</span>
+              <input 
+                type="date" 
+                className="text-sm border border-gray-300 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-gray-500">To:</span>
+              <input 
+                type="date" 
+                className="text-sm border border-gray-300 rounded-lg px-2 py-1 outline-none focus:ring-2 focus:ring-blue-500"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="p-6">
+          {(() => {
+            const filteredOrders = orders.filter(o => {
+              if (!o.createdAt) return false;
+              const orderDate = o.createdAt.split('T')[0];
+              return orderDate >= startDate && orderDate <= endDate && (o.status === 'paid' || o.status === 'delivered');
+            });
+
+            const statsRevenue = filteredOrders.reduce((acc, o) => acc + (o.totalAmount || 0), 0);
+            const statsOrderCount = filteredOrders.length;
+            const statsAvgValue = statsOrderCount > 0 ? statsRevenue / statsOrderCount : 0;
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                <div className="p-4 bg-gray-50 rounded-xl border border-gray-100 text-center">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Total Period Revenue</p>
+                  <p className="text-2xl font-bold text-gray-900">KES {statsRevenue.toLocaleString()}</p>
+                </div>
+                <div className="p-4 bg-gray-50 rounded-xl border border-gray-100 text-center">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Number of Orders</p>
+                  <p className="text-2xl font-bold text-gray-900">{statsOrderCount}</p>
+                </div>
+                <div className="p-4 bg-gray-50 rounded-xl border border-gray-100 text-center">
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Avg. Order Value</p>
+                  <p className="text-2xl font-bold text-gray-900">KES {statsAvgValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}</p>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
